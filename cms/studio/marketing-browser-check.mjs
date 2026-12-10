@@ -137,6 +137,7 @@ try {
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
   await p.screenshot({ path: join(shots, "mobile.png"), fullPage: true });
+  if (process.env.STUDIO_CHECK_PUBLIC !== "0") {
   const front = await browser.newPage({
     viewport: { width: 1440, height: 1000 },
   });
@@ -206,9 +207,12 @@ try {
     subscribers.find((s) => s.id === subscriberId).source,
     "website",
   );
+  }
   assert.deepEqual(errors, []);
   console.log(
-    "Firefox: promotion and newsletter drafts persist, rich preview works, JLD mind map and linked draft persist, mobile fits, public offer rendering and consent capture pass. No public promotion or real email created.",
+    "Firefox: promotion and newsletter drafts persist, rich preview works, JLD mind map and linked draft persist, mobile fits. " +
+    (process.env.STUDIO_CHECK_PUBLIC === "0" ? "Public website check skipped. " : "Public offer rendering and consent capture pass. ") +
+    "No public promotion or real email created.",
   );
 } finally {
   const login = await fetch(cms + "/auth/login", {

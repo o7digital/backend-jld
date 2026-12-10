@@ -6,9 +6,9 @@ import { createStudioServer } from "../cms/studio/server.mjs";
 
 test("the Vercel entry point forwards Studio pages, sessions, newsletter and mind map to one server", async () => {
   const config = JSON.parse(await readFile("vercel.json", "utf8"));
-  assert.equal(config.rewrites.length, 1);
-  assert.equal(config.rewrites[0].source, "/:path*");
-  assert.equal(config.rewrites[0].destination, "https://studio-dev-fda3d7e9.up.railway.app/:path*");
+  assert.deepEqual(config.rewrites.map((r) => r.source), ["/", "/:path*"]);
+  assert.equal(config.rewrites[0].destination, "https://studio-dev-fda3d7e9.up.railway.app/");
+  assert.equal(config.rewrites[1].destination, "https://studio-dev-fda3d7e9.up.railway.app/:path*");
   assert(!config.builds, "The former Next CRM must not be deployed");
 });
 

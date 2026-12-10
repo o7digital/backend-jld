@@ -148,7 +148,10 @@ try {
     .locator("#upload")
     .setInputFiles({
       name: "jld-studio-private-check.png", mimeType: "image/png",
-      buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2ioAAAAASUVORK5CYII=", "base64"),
+      buffer: Buffer.concat([
+        Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2ioAAAAASUVORK5CYII=", "base64"),
+        Buffer.alloc(process.env.STUDIO_CHECK_LARGE_UPLOAD === "1" ? 5 * 1024 * 1024 : 0),
+      ]),
     });
   const uploadResult = await uploadResponse;
   assert.equal(uploadResult.status(), 201);

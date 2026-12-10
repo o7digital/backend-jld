@@ -5,6 +5,10 @@
   "outputDirectory": "vercel-public",
   "rewrites": [
     {
+      "source": "/",
+      "destination": "https://studio-dev-fda3d7e9.up.railway.app/"
+    },
+    {
       "source": "/:path*",
       "destination": "https://studio-dev-fda3d7e9.up.railway.app/:path*"
     }
