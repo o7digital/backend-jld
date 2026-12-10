@@ -13,10 +13,11 @@ test("the Vercel entry point forwards Studio pages, sessions, newsletter and min
 });
 
 test("Studio accepts only configured entry point origins and keeps API data private", async () => {
+  const revision = "a".repeat(40);
   const server = createStudioServer({
     cms: "https://cms.test", origin: "https://studio-dev-fda3d7e9.up.railway.app",
     allowedOrigins: ["https://backend-jld.vercel.app"], secret: "x".repeat(48),
-    secure: true, pages: [], fetch: async (url) => {
+    secure: true, revision, pages: [], fetch: async (url) => {
       if (url.endsWith("/auth/login")) return Response.json({ data: {
         access_token: "private", refresh_token: "refresh", expires: 3600000,
       } });
@@ -28,6 +29,9 @@ test("Studio accepts only configured entry point origins and keeps API data priv
   await once(server, "listening");
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
+    const health = await fetch(base + "/health");
+    assert.deepEqual(await health.json(), { ok: true });
+    assert.equal(health.headers.get("x-studio-revision"), revision);
     for (const origin of ["https://evil.test", "https://backend-jld.vercel.app.evil.test", "null"]) {
       const response = await fetch(base + "/api/login", {
         method: "POST", headers: { Origin: origin, "Content-Type": "application/json" },

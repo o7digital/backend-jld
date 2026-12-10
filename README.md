@@ -41,7 +41,9 @@ npm run build
 
 Cette commande exige un dépôt du site propre, reconstruit ses pages et ne copie que les gabarits, CSS et polices nécessaires à l'éditeur. Les données enregistrées dans Directus ne sont jamais écrasées.
 
-Travailler et pousser sur `dev`. `main` conserve l'ancienne application. Livrer le serveur avec le Dockerfile de ce dépôt sur le service Studio existant, puis le point d'entrée Vercel :
+Travailler sur `dev` et pousser des commits signés que GitHub marque comme vérifiés, car Vercel bloque les autres. Railway suit `dev` pour le serveur Studio. `main` conserve l'ancienne application. Le fichier de remise d'un compte est local et l'accès est géré dans Directus ; ni les identifiants ni les changements de contenu ne nécessitent de commit.
+
+Pour une livraison manuelle du serveur et du point d’entrée Vercel :
 
 ```sh
 npm run deploy:studio
@@ -50,3 +52,5 @@ vercel deploy --prod --scope olivier-steineur --yes
 ```
 
 Le déploiement CLI Railway utilise une liste de fichiers explicite, sans `.env`, `.vercel`, métadonnées Git ou autres projets locaux. Vérifier `/health`, la connexion, les pages, les médias, la newsletter et la carte mentale sur l'URL Vercel dans Firefox. Les contrôles `cms/studio/browser-check.mjs` et `cms/studio/marketing-browser-check.mjs` utilisent `STUDIO_TEST_URL` et un module Playwright Firefox ; ils restaurent ou suppriment uniquement leurs propres fiches privées. Aucun historique Directus n'est purgé.
+
+Sur un déploiement Railway issu de Git, `curl -sSI https://backend-jld.vercel.app/health` renvoie `X-Studio-Revision` pour vérifier le commit réellement servi.

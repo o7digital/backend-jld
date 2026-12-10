@@ -30,6 +30,7 @@ export function createStudioServer(config) {
   )
     throw new Error("Configure CMS, origin and session secret.");
   const key = createHash("sha256").update(config.secret).digest();
+  const revision = /^[a-f0-9]{40}$/.test(config.revision || "") ? config.revision : null;
   const studioOrigins = new Set([config.origin, ...(config.allowedOrigins || [])]);
   for (const origin of studioOrigins) {
     if (new URL(origin).origin !== origin)
@@ -190,7 +191,10 @@ export function createStudioServer(config) {
         try { callerOrigin = new URL(req.headers.referer).origin; } catch {}
       }
       const editorOrigin = studioOrigins.has(callerOrigin) ? callerOrigin : config.origin;
-      if (path === "/health") return send(res, { ok: true });
+      if (path === "/health") {
+        if (revision) res.setHeader("X-Studio-Revision", revision);
+        return send(res, { ok: true });
+      }
       const publicRoute =
         path.startsWith("/public/") ||
         path.startsWith("/newsletter/") ||
@@ -823,6 +827,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     publicReadToken: process.env.JLD_PUBLIC_READ_TOKEN,
     captureToken: process.env.NEWSLETTER_CAPTURE_TOKEN,
     newsletterSecret: process.env.NEWSLETTER_SECRET,
+    revision: process.env.RAILWAY_GIT_COMMIT_SHA,
     pages,
   });
   server.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () =>
