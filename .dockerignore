@@ -1,0 +1,9 @@
+.git
+.vercel
+.env
+.env.*
+node_modules
+vercel-public
+**/node_modules
+**/*browser-check.mjs
+**/*.test.mjs

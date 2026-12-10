@@ -1,32 +1,52 @@
-# PulseCRM MVP
+# Jean Louis David · Studio de contenus
 
-Multi-tenant CRM dashboard MVP using **Next.js 15 + Tailwind** for the frontend and **NestJS 11 + Prisma + PostgreSQL** for the API.
+Administration : https://backend-jld.vercel.app/ · Site public : https://www.jeanlouisdavid.com.mx/
 
-## Quick start
+Ce dépôt remplace intégralement l'ancien CRM de salon par un Studio visuel sur le modèle de Nathalie Studio, adapté aux contenus de Jean Louis David. L'ancien code reste récupérable dans Git au commit `83bcb524f58c358d08818c8ced92b8617ce8e9f4`. Aucune ancienne base métier n'est supprimée par ce remplacement.
 
-1) Start Postgres (Docker): `docker compose up -d db`
-2) API
-   - `cd api`
-   - copy env: `cp .env.example .env` (adjust `DATABASE_URL`, `JWT_SECRET`)
-   - (optional, for IA Pulse) set `HF_API_KEY` (or `HF_TOKEN`) in `api/.env`
-   - run migrations: `npx prisma migrate dev --name init`
-   - start dev: `npm run start:dev` (serves on http://localhost:4000/api)
-3) Frontend
-   - `cd frontend`
-   - copy env: `cp .env.example .env.local`
-   - run dev server: `npm run dev` (http://localhost:3000)
+Le Studio propose 12 pages en espagnol, anglais et français, l'édition directe des textes et images, les médias privés et les titres et descriptions SEO. Les modifications se sauvegardent en brouillon dans Directus. « Actualizar vista previa » actualise exclusivement l'aperçu du site sur sa branche `dev`, puis vérifie son empreinte de contenu. La livraison du site public reste dans le dépôt `o7digital/jeanlouisdavid` ; ce dépôt ne publie pas la vitrine.
 
-Login/register flows hit `/api/auth`. All resources are tenant-scoped via JWT.
+Promociones gère visuels, prix, conditions, dates et instantanés publiés. Newsletter reprend le fonctionnement Suites Mine : campagnes, éditeur riche, préencabezado, CTA, aperçu, version web, export HTML, abonnés, consentement, CSV et désinscription. Pour envoyer, connecter son propre buzón Olivia One dans le Studio, sélectionner les destinataires et confirmer ; aucun e-mail n'est envoyé lors de l'installation ou des tests. Les campagnes et abonnés de Suites Mine restent dans leur espace.
 
-## Demo features
-- Auth + multi-tenant bootstrap on registration
-- Dashboard KPIs (clients, tasks, invoice volume, recent invoices)
-- Client CRUD
-- Tasks linked to clients
-- Invoice upload with stubbed AI extraction + storage
-- CSV exports for clients and invoices
+Mapa mental reprend le moteur O7 du CRM : idées, sous-thèmes, connexions, dessin, cartes multiples, sauvegarde avec révisions et préparation de brouillons éditoriaux. Les cartes JLD sont privées dans son Directus ; la copie et l'export Markdown permettent de poursuivre dans les éditeurs de newsletter et promotions.
 
-## Notes
-- AI extraction is a stub (filename parsing + sample dates) to stay demoable without external services.
-- Files are stored locally under `api/uploads/{tenantId}`. Swap to S3 or another provider for production.
-- Keep JWT secret safe and enforce HTTPS in real deployments.
+## Hébergement et données
+
+- Vercel : projet `backend-jld`, ID `prj_ckBA5IDTY4JwEHy9otwkojzaOpXo`, équipe `olivier-steineur`. Toutes les routes sont relayées au serveur Studio Railway avec leurs cookies et méthodes HTTP. Aucun secret Directus n'est nécessaire dans Vercel.
+- Railway : projet `jld-cms`, ID `1b32f1b3-e8cd-45fb-acd1-33916f534df2`, environnement existant `dev`, service Studio `186efc95-20c5-47b3-a0e2-5ed4135cb9d6`. Le serveur reste unique pour conserver les verrous d'écriture, les transferts de médias et les sessions chiffrées.
+- Directus JLD : https://directus-dev-9845f670.up.railway.app/admin ; PostgreSQL et médias persistants existants. Connexion avec le compte Directus JLD du propriétaire. Remise privée existante : `~/.local/share/jld-studio/access.json` (jamais dans Git).
+
+Les collections `site_pages`, `studio_promotions`, `public_promotions`, `studio_newsletters`, `newsletter_publications`, `newsletter_subscribers`, `newsletter_dispatch` et `studio_editorial` conservent leurs données. Les accès techniques restent sur Railway ; aucune identité Nathalie ou Suites Mine n'est utilisée. Les sessions sont HttpOnly et Secure ; les écritures exigent une origine exacte autorisée et les droits du compte connecté.
+
+`STUDIO_ORIGIN` est l'URL canonique du Studio. `STUDIO_ALLOWED_ORIGINS` contient les autres origines exactes autorisées, séparées par des virgules : l'URL Railway historique et l'alias Git `dev` Vercel. Ajouter explicitement une origine avant de l'utiliser pour une connexion ; ne pas autoriser tous les sous-domaines Vercel.
+
+## Développement et livraison
+
+```sh
+npm ci
+npm test
+npm run check
+npm run build
+# Charger les variables privées uniquement dans son environnement local :
+npm start
+```
+
+Les gabarits publics de référence et leur provenance sont versionnés dans `cms/site-snapshot/`. Ils ne contiennent ni abonnés, ni brouillons, ni jetons. Le build vérifie leurs empreintes et les clés éditables. Après un changement des gabarits du site :
+
+```sh
+npm run sync:website -- /chemin/vers/jeanlouisdavid
+npm test
+npm run build
+```
+
+Cette commande exige un dépôt du site propre, reconstruit ses pages et ne copie que les gabarits, CSS et polices nécessaires à l'éditeur. Les données enregistrées dans Directus ne sont jamais écrasées.
+
+Travailler et pousser sur `dev`. `main` conserve l'ancienne application. Livrer le serveur avec le Dockerfile de ce dépôt sur le service Studio existant, puis le point d'entrée Vercel :
+
+```sh
+npm run deploy:studio
+vercel link --project backend-jld --scope olivier-steineur --yes
+vercel deploy --prod --scope olivier-steineur --yes
+```
+
+Le déploiement CLI Railway utilise une liste de fichiers explicite, sans `.env`, `.vercel`, métadonnées Git ou autres projets locaux. Vérifier `/health`, la connexion, les pages, les médias, la newsletter et la carte mentale sur l'URL Vercel dans Firefox. Les contrôles `cms/studio/browser-check.mjs` et `cms/studio/marketing-browser-check.mjs` utilisent `STUDIO_TEST_URL` et un module Playwright Firefox ; ils restaurent ou suppriment uniquement leurs propres fiches privées. Aucun historique Directus n'est purgé.

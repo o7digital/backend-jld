@@ -1,10 +1,12 @@
 {
-  "version": 2,
-  "builds": [
-    { "src": "frontend/package.json", "use": "@vercel/next" }
-  ],
-  "routes": [
-    { "src": "/clients/([^/]+)", "status": 307, "headers": { "Location": "/clients?clientId=$1" } },
-    { "src": "/(.*)", "dest": "frontend/$1" }
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "vercel-public",
+  "rewrites": [
+    {
+      "source": "/:path*",
+      "destination": "https://studio-dev-fda3d7e9.up.railway.app/:path*"
+    }
   ]
 }
