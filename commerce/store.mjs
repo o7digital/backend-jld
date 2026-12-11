@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { openAgenda, testDepositCents } from "./agenda.mjs";
 
 export const salons = ["santa-fe", "polanco"];
 export const brands = ["kerastase", "jean-louis-david"];
@@ -10,6 +11,7 @@ const cents = (value) => Number.isSafeInteger(value) && value >= 1 && value <= 1
 const stock = (value) => Number.isSafeInteger(value) && value >= 0 && value <= 10000;
 const epoch = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value) && Number.isFinite(Date.parse(value));
 const holdLength = 15 * 60_000;
+const checkoutLength = 45 * 60_000;
 
 export function productFields(input) {
   if (!input || typeof input !== "object" || typeof input.sku !== "string" || !skuPattern.test(input.sku) || !brands.includes(input.brand) ||
@@ -55,6 +57,10 @@ export function createStore(path, now = Date.now) {
       name TEXT NOT NULL, quantity INTEGER NOT NULL, price_cents INTEGER NOT NULL,
       PRIMARY KEY(order_id, sku)
     );
+    CREATE TABLE IF NOT EXISTS stripe_checkout (
+      order_id TEXT PRIMARY KEY REFERENCES orders(id), session_id TEXT UNIQUE,
+      state TEXT NOT NULL CHECK(state IN ('pending','paid','expired'))
+    );
     CREATE INDEX IF NOT EXISTS order_item_sku ON order_items(sku);
     CREATE INDEX IF NOT EXISTS order_hold_expiry ON orders(salon, state, expires);`);
   const settings = () => Object.fromEntries(db.prepare("SELECT * FROM settings").all().map((entry) => [entry.key, Boolean(entry.enabled)]));
@@ -67,18 +73,42 @@ export function createStore(path, now = Date.now) {
     catch (error) { db.exec("ROLLBACK"); throw error; }
   };
   const reserved = db.prepare(`SELECT coalesce(sum(i.quantity), 0) AS quantity FROM order_items i
-    JOIN orders o ON o.id=i.order_id WHERE i.sku=? AND o.salon=? AND o.state='awaiting_payment' AND o.expires>?`);
+    JOIN orders o ON o.id=i.order_id LEFT JOIN stripe_checkout s ON s.order_id=o.id
+    WHERE i.sku=? AND o.salon=? AND o.state='awaiting_payment'
+    AND (s.state='pending' OR (s.state IS NULL AND o.expires>?))`);
   const availability = (row, salon, time) => Math.max(0,
     row[salon === "polanco" ? "polanco" : "santa_fe"] - reserved.get(row.sku, salon, time).quantity);
   const salePrice = (row, time) => row.offer_start !== null && row.offer_start <= time && time < row.offer_end ? row.offer_price : row.price_cents;
   const allProducts = db.prepare("SELECT * FROM products ORDER BY brand, name, sku");
+  const orderById = db.prepare(`SELECT o.*, s.session_id, s.state AS checkout_state FROM orders o
+    LEFT JOIN stripe_checkout s ON s.order_id=o.id WHERE o.id=?`);
+  const details = db.prepare("SELECT sku,name,quantity,price_cents AS priceCents FROM order_items WHERE order_id=? ORDER BY sku");
+  const agenda = openAgenda(db, now, salons, problem, transaction);
+  const paymentItems = (id) => {
+    const items = details.all(id);
+    const appointment = agenda.appointment(id);
+    if (appointment) items.push({ sku: "APPOINTMENT", name: `Anticipo de prueba · ${appointment.name}`, quantity: 1, priceCents: appointment.priceCents });
+    return items;
+  };
+  const getOrder = (id, token) => {
+    if (typeof id !== "string" || !/^[\da-f-]{36}$/.test(id) || typeof token !== "string" || !/^[\w-]{32}$/.test(token))
+      throw problem(400,"Referencia no válida.");
+    const order = orderById.get(id);
+    if (!order || order.token_hash !== digest(token)) throw problem(404,"Pedido no disponible.");
+    return order;
+  };
+  const summary = (order) => ({ id: order.id, totalCents: order.total_cents, expiresAt: new Date(order.expires).toISOString(),
+    state: order.checkout_state === "pending" ? "payment_pending" : order.checkout_state ??
+      (order.state === "awaiting_payment" && order.expires <= now() ? "expired" : order.state) });
   return {
+    agenda,
     admin() {
       const time = now();
-      const orders = db.prepare(`SELECT id,salon,total_cents AS totalCents,created,expires,
-        CASE WHEN state='awaiting_payment' AND expires<=? THEN 'expired' ELSE state END AS state
-        FROM orders ORDER BY created DESC LIMIT 50`).all(time);
-      return { settings: settings(), products: allProducts.all().map(toProduct), orders };
+      const orders = db.prepare(`SELECT o.id,o.salon,o.total_cents AS totalCents,o.created,o.expires,
+        CASE WHEN s.state='pending' THEN 'payment_pending' WHEN s.state IS NOT NULL THEN s.state
+        WHEN o.state='awaiting_payment' AND o.expires<=? THEN 'expired' ELSE o.state END AS state
+        FROM orders o LEFT JOIN stripe_checkout s ON s.order_id=o.id ORDER BY o.created DESC LIMIT 50`).all(time);
+      return { settings: settings(), products: allProducts.all().map(toProduct), orders: orders.map((order) => ({ ...order, appointment: agenda.appointment(order.id) })) };
     },
     set(key, enabled) {
       if (!["shop", ...brands].includes(key) || typeof enabled !== "boolean") throw problem(400, "Ajuste no válido.");
@@ -94,7 +124,12 @@ export function createStore(path, now = Date.now) {
           brand=excluded.brand, name=excluded.name, variant=excluded.variant, image=excluded.image,
           price_cents=excluded.price_cents, santa_fe=excluded.santa_fe, polanco=excluded.polanco, active=excluded.active,
           offer_price=excluded.offer_price, offer_start=excluded.offer_start, offer_end=excluded.offer_end`);
-        for (const row of rows) upsert.run(row.sku,row.brand,row.name,row.variant,row.image,row.priceCents,row.santaFe,row.polanco,Number(row.active),row.offer?.priceCents ?? null,row.offer?.startsAt ?? null,row.offer?.endsAt ?? null);
+        const time = now();
+        for (const row of rows) {
+          if (reserved.get(row.sku, "santa-fe", time).quantity > row.santaFe || reserved.get(row.sku, "polanco", time).quantity > row.polanco)
+            throw problem(409, `El stock de ${row.sku} es menor que la cantidad reservada.`);
+          upsert.run(row.sku,row.brand,row.name,row.variant,row.image,row.priceCents,row.santaFe,row.polanco,Number(row.active),row.offer?.priceCents ?? null,row.offer?.startsAt ?? null,row.offer?.endsAt ?? null);
+        }
         return { imported: rows.length };
       });
     },
@@ -117,12 +152,13 @@ export function createStore(path, now = Date.now) {
       }) : [];
       return { enabled: config.shop, currency: "MXN", products };
     },
-    createOrder(salon, lines) {
-      if (!salons.includes(salon) || !Array.isArray(lines) || !lines.length || lines.length > 20)
+    createOrder(salon, lines, appointment) {
+      if (!salons.includes(salon) || !Array.isArray(lines) || (!lines.length && !appointment) || lines.length > 20)
         throw problem(400,"Selecciona un salón y productos.");
       return transaction(() => {
         const config = settings(), time = now();
-        if (!config.shop) throw problem(409,"La tienda de prueba está pausada.");
+        if (lines.length && !config.shop) throw problem(409,"La tienda de prueba está pausada.");
+        const slot = appointment ? agenda.slotForOrder(appointment, salon, time) : null;
         const seen = new Set();
         const items = lines.map((line) => {
           if (!line || typeof line.sku !== "string" || !skuPattern.test(line.sku) || seen.has(line.sku) || !Number.isSafeInteger(line.quantity) || line.quantity < 1 || line.quantity > 10)
@@ -133,20 +169,65 @@ export function createStore(path, now = Date.now) {
             throw problem(409,"Algunos productos ya no tienen existencias. Actualiza tu carrito.");
           return { sku:row.sku,name:row.name,quantity:line.quantity,priceCents:salePrice(row,time) };
         });
-        const id = randomUUID(), token = randomBytes(24).toString("base64url"), expires = time + holdLength;
-        const totalCents = items.reduce((sum,item) => sum + item.priceCents * item.quantity, 0);
+        const id = randomUUID(), token = randomBytes(24).toString("base64url"), expires = Math.min(time + holdLength, slot?.starts ?? Infinity);
+        const totalCents = items.reduce((sum,item) => sum + item.priceCents * item.quantity, slot ? testDepositCents : 0);
         db.prepare("INSERT INTO orders VALUES(?,?,?,?,?,?,'awaiting_payment')").run(id,digest(token),salon,totalCents,time,expires);
         const insert = db.prepare("INSERT INTO order_items VALUES(?,?,?,?,?)");
         for (const item of items) insert.run(id,item.sku,item.name,item.quantity,item.priceCents);
-        return { id, token, expiresAt: new Date(expires).toISOString(), salon, currency:"MXN", totalCents, items, state:"awaiting_payment" };
+        if (slot) agenda.attach(id, slot);
+        return { id, token, expiresAt: new Date(expires).toISOString(), salon, currency:"MXN", totalCents,
+          items: paymentItems(id), appointment: agenda.appointment(id), state:"awaiting_payment" };
       });
     },
     cancel(id, token) {
-      if (typeof id !== "string" || !/^[\da-f-]{36}$/.test(id) || typeof token !== "string" || !/^[\w-]{32}$/.test(token))
-        throw problem(400,"Referencia no válida.");
-      const result = db.prepare("UPDATE orders SET state='cancelled' WHERE id=? AND token_hash=? AND state='awaiting_payment'").run(id,digest(token));
-      if (!result.changes) throw problem(404,"Pedido no disponible.");
-      return { cancelled:true };
+      return transaction(() => {
+        const order = getOrder(id, token);
+        if (order.checkout_state === "pending" || order.checkout_state === "paid") throw problem(409,"Consulta el estado del pago con Stripe.");
+        db.prepare("UPDATE orders SET state='cancelled' WHERE id=? AND state='awaiting_payment'").run(id);
+        return { cancelled:true };
+      });
+    },
+    payment(id, token) {
+      const order = getOrder(id, token);
+      return { ...summary(order), sessionId: order.session_id, items: paymentItems(id) };
+    },
+    beginPayment(id, token) {
+      return transaction(() => {
+        const order = getOrder(id, token);
+        const { state } = summary(order);
+        if (state === "payment_pending") return { ...summary(order), sessionId: order.session_id, items: paymentItems(id) };
+        if (state !== "awaiting_payment" || (!settings().shop && details.all(id).length)) throw problem(409,"El pedido no está disponible para pago.");
+        if (order.total_cents < 1000) throw problem(400,"El total mínimo de Stripe es de $10 MXN.");
+        const appointment = agenda.appointment(id);
+        const deadline = Math.floor((now() + checkoutLength) / 1000) * 1000;
+        if (appointment && Date.parse(appointment.starts_at) <= deadline) throw problem(409,"Elige un horario con más tiempo para pagar.");
+        db.prepare("INSERT INTO stripe_checkout VALUES (?,NULL,'pending')").run(id);
+        db.prepare("UPDATE orders SET expires=? WHERE id=?").run(deadline, id);
+        return { ...summary(orderById.get(id)), sessionId: null, items: paymentItems(id) };
+      });
+    },
+    acceptStripeSession(session) {
+      const id = session.client_reference_id;
+      if (typeof id !== "string" || !/^[\da-f-]{36}$/.test(id) || session.metadata?.jld_environment !== "dev2") return null;
+      return transaction(() => {
+        const order = orderById.get(id);
+        if (!order?.checkout_state) return null;
+        if (!/^cs_test_[a-zA-Z0-9]+$/.test(session.id) || session.livemode !== false || session.mode !== "payment" ||
+            session.currency !== "mxn" || session.amount_total !== order.total_cents || session.expires_at * 1000 !== order.expires ||
+            (order.session_id && session.id !== order.session_id)) throw problem(409,"Los datos de Stripe no corresponden al pedido.");
+        if (order.checkout_state !== "pending") return summary(order);
+        let state = "pending";
+        if (session.status === "complete" && session.payment_status === "paid") {
+          const column = order.salon === "polanco" ? "polanco" : "santa_fe";
+          const decrement = db.prepare(`UPDATE products SET ${column}=${column}-? WHERE sku=? AND ${column}>=?`);
+          for (const item of details.all(id)) {
+            if (!decrement.run(item.quantity, item.sku, item.quantity).changes) throw new Error("Paid order has inconsistent stock");
+          }
+          state = "paid";
+        } else if (session.status === "expired") state = "expired";
+        db.prepare("UPDATE stripe_checkout SET session_id=?,state=? WHERE order_id=?").run(session.id,state,id);
+        return summary(orderById.get(id));
+      });
     },
     close() { db.close(); },
   };

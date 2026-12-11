@@ -57,10 +57,11 @@ async function load() {
   emptyOrders.hidden = !ordersTable.hidden;
   emptyOrders.textContent = 'Todavía no hay pedidos.';
   orders.replaceChildren();
-  const states = { awaiting_payment: 'Pendiente de pago', cancelled: 'Cancelado', expired: 'Vencido' };
+  const states = { awaiting_payment: 'Pendiente de pago', payment_pending: 'Stripe pendiente', paid: 'Pagado en Stripe de prueba', cancelled: 'Cancelado', expired: 'Vencido' };
   for (const order of snapshot.orders) {
     const row = orders.insertRow();
-    for (const value of [order.id, order.salon === 'polanco' ? 'Polanco' : 'Santa Fe', currency.format(order.totalCents / 100), states[order.state]]) {
+    const appointment = order.appointment ? `${order.appointment.name} · ${localDate.format(new Date(order.appointment.starts_at))}` : '—';
+    for (const value of [order.id, order.salon === 'polanco' ? 'Polanco' : 'Santa Fe', appointment, currency.format(order.totalCents / 100), states[order.state]]) {
       row.insertCell().textContent = value;
     }
   }
