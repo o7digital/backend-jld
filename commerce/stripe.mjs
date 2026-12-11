@@ -5,7 +5,7 @@ const preview = "https://jeanlouisdavid-git-dev2-olivier-steineur.vercel.app/tie
 
 export function createStripe({ secretKey, webhookSecret, fetchRequest = fetch, now = Date.now }) {
   if (!secretKey && !webhookSecret) return null;
-  if (!/^(sk|rk)_test_\w+$/.test(secretKey || "") || !/^whsec_\w+$/.test(webhookSecret || "")) {
+  if (!/^(sk|rk|rkcs)_test_\w+$/.test(secretKey || "") || !/^whsec_\w+$/.test(webhookSecret || "")) {
     throw new Error("Stripe checkout requires test credentials and the test webhook secret");
   }
   async function request(path, body, key, method = body ? "POST" : "GET") {
@@ -26,7 +26,7 @@ export function createStripe({ secretKey, webhookSecret, fetchRequest = fetch, n
   };
   return {
     create(order) {
-      const params = new URLSearchParams({ mode: "payment", locale: "es-419", "payment_method_types[0]": "card",
+      const params = new URLSearchParams({ mode: "payment", locale: "es-419", "payment_method_types[0]": "card", "adaptive_pricing[enabled]": "false",
         client_reference_id: order.id, "metadata[jld_environment]": "dev2", expires_at: String(Date.parse(order.expiresAt) / 1000),
         success_url: `${preview}?stripe=return`, cancel_url: `${preview}?stripe=return` });
       for (const [index, item] of order.items.entries()) {
