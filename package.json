@@ -6,6 +6,7 @@
   "engines": { "node": "24.x" },
   "scripts": {
     "start": "node cms/studio/server.mjs",
+    "prebuild": "node -e \"if (process.env.VERCEL_ENV === 'production' || process.env.VERCEL_TARGET_ENV === 'production') { console.error('JLD dev2: preview deployments only.'); process.exit(1); }\"",
     "build": "node cms/studio/mindmap-source/build.mjs && node scripts/build.mjs",
     "check": "node --check cms/studio/server.mjs && node --check cms/studio/marketing.mjs && node --check cms/studio/editorial.mjs && node --check cms/studio/public/app.js && node --check cms/studio/public/marketing-ui.js && node --check cms/studio/public/editor-frame.js",
     "test": "node --test cms/*.test.mjs cms/studio/*.test.mjs tests/*.test.mjs",

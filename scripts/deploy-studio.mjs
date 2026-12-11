@@ -3,6 +3,12 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
 
+const branch = execFileSync("git", ["branch", "--show-current"], { encoding: "utf8" }).trim();
+if (branch !== "dev") {
+  console.error("The live JLD Studio Railway service only deploys from dev.");
+  process.exit(1);
+}
+
 execFileSync("npm", ["run", "build"], { stdio: "inherit" });
 const stage = await mkdtemp(join(tmpdir(), "backend-jld-studio-"));
 try {

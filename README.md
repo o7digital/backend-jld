@@ -45,16 +45,15 @@ npm run build
 
 Cette commande exige un dépôt du site propre, reconstruit ses pages et ne copie que les gabarits, CSS et polices nécessaires à l'éditeur. Les données enregistrées dans Directus ne sont jamais écrasées.
 
-Travailler sur `dev` et pousser des commits signés que GitHub marque comme vérifiés, car Vercel bloque les autres. Railway suit `dev` pour le serveur Studio. `main` conserve l'ancienne application. Le fichier de remise d'un compte est local et l'accès est géré dans Directus ; ni les identifiants ni les changements de contenu ne nécessitent de commit.
+Pour la boutique et la réservation, travailler exclusivement sur `dev2` et pousser des commits signés que GitHub marque comme vérifiés. Les deux dépôts ont une branche `dev2` ; la vitrine porte le cadrage dans `docs/commerce-dev2.md`. Le serveur Studio actuel sur Railway suit `dev` et conserve ses données : ne pas y déployer `dev2`. Le pilote utilisera des intégrations et données de test séparées. `main` conserve l'ancienne application. Les identifiants et les changements de contenu restent hors de Git.
 
-Pour une livraison manuelle du serveur et du point d’entrée Vercel :
+Pour vérifier le point d’entrée Vercel en aperçu :
 
 ```sh
-npm run deploy:studio
 vercel link --project backend-jld --scope olivier-steineur --yes
-vercel deploy --prod --scope olivier-steineur --yes
+vercel deploy --scope olivier-steineur --yes
 ```
 
-Le déploiement CLI Railway utilise une liste de fichiers explicite, sans `.env`, `.vercel`, métadonnées Git ou autres projets locaux. Vérifier `/health`, la connexion, les pages, les médias, la newsletter et la carte mentale sur l'URL Vercel dans Firefox. Les contrôles `cms/studio/browser-check.mjs` et `cms/studio/marketing-browser-check.mjs` utilisent `STUDIO_TEST_URL` et un module Playwright Firefox ; ils restaurent ou suppriment uniquement leurs propres fiches privées. Aucun historique Directus n'est purgé.
+Sur `dev2`, le build Vercel refuse la cible Production. L’aperçu du point d’entrée est protégé et sert uniquement à vérifier le routage en lecture : le serveur Railway du Studio continue de servir les données réelles de `dev`. Les tests d’écriture du pilote devront cibler un serveur et un CMS de test séparés.
 
 Sur un déploiement Railway issu de Git, `curl -sSI https://backend-jld.vercel.app/health` renvoie `X-Studio-Revision` pour vérifier le commit réellement servi.
