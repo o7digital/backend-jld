@@ -26,7 +26,7 @@ export function createStripe({ secretKey, webhookSecret, fetchRequest = fetch, n
   };
   return {
     create(order) {
-      const params = new URLSearchParams({ mode: "payment", locale: "es-419", "payment_method_types[0]": "card", "adaptive_pricing[enabled]": "false",
+      const params = new URLSearchParams({ mode: "payment", locale: "es-419", "allowed_payment_method_types[0]": "card", "adaptive_pricing[enabled]": "false",
         client_reference_id: order.id, "metadata[jld_environment]": "dev2", expires_at: String(Date.parse(order.expiresAt) / 1000),
         success_url: `${preview}?stripe=return`, cancel_url: `${preview}?stripe=return` });
       for (const [index, item] of order.items.entries()) {

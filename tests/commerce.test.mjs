@@ -73,6 +73,7 @@ test("test checkout only applies verified payment once and holds stock until Str
         assert.equal(url, "https://api.stripe.com/v1/checkout/sessions");
         assert.equal(body.get("line_items[0][price_data][unit_amount]"), "10000");
         assert.equal(body.get("line_items[0][price_data][currency]"), "mxn");
+        assert.equal(body.get("allowed_payment_method_types[0]"), "card");
         assert.equal(headers["Idempotency-Key"], `jld-dev2-order-${body.get("client_reference_id")}`);
         return Response.json({ id: "cs_test_sample", livemode: false, mode: "payment", status: "open",
           client_reference_id: body.get("client_reference_id"), metadata: { jld_environment: "dev2" },
