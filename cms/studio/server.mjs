@@ -4,6 +4,7 @@ import {
   createDecipheriv,
   createHash,
   randomBytes,
+  randomUUID,
 } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -11,6 +12,7 @@ import { dirname, join } from "node:path";
 import { previewDocument, validateValue, mediaId } from "../content.mjs";
 import { createMarketing } from "./marketing.mjs";
 import { createEditorial } from "./editorial.mjs";
+import { createSeoAccess } from "./seo-access.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 class HttpError extends Error {
@@ -44,6 +46,8 @@ export function createStudioServer(config) {
     return task;
   };
   const snapshots = new Map(config.pages.map((p) => [p.id, p]));
+  const seo = createSeoAccess({ passwordHash: config.seoPasswordHash, users: config.seoUserIds, now: config.now, ttl: config.seoTtl });
+  const pageEditors = new Set(config.pageEditorIds || []);
   const request = config.fetch || fetch;
   async function cms(path, access, method = "GET", body) {
     const form = body instanceof FormData;
@@ -131,7 +135,7 @@ export function createStudioServer(config) {
   }
   async function identity(req, res) {
     const s = session(req);
-    if (!s) throw new HttpError(401, "Inicia sesión para continuar.");
+    if (!s?.sessionId) throw new HttpError(401, "Inicia sesión para continuar.");
     if (s.expires < Date.now() + 30000) {
       const { data } = await cms("/auth/refresh", null, "POST", {
         refresh_token: s.refresh,
@@ -375,12 +379,15 @@ export function createStudioServer(config) {
           expires: Date.now() + data.expires,
           until: Date.now() + 8 * 3600000,
           name: me.first_name || me.email,
+          userId: me.id,
+          sessionId: randomUUID(),
         });
         attempts.delete(ip);
         return send(res, { ok: true });
       }
       if (path === "/api/logout" && req.method === "POST") {
         const s = session(req);
+        if (s) seo.lock(s);
         if (s?.mail) await marketing.disconnect(s);
         if (s)
           await cms("/auth/logout", null, "POST", {
@@ -409,9 +416,22 @@ export function createStudioServer(config) {
         return res.end(await readFile(join(here, "public", files[path])));
       }
       const s = await identity(req, res);
+      if (path === "/api/seo-access" && req.method === "GET")
+        return send(res, seo.status(s));
+      if (path === "/api/seo-access/unlock" && req.method === "POST") {
+        const result = await seo.unlock(s, (await json(req, 2000)).password);
+        cookie(res, s);
+        return send(res, result);
+      }
+      if (path === "/api/seo-access/lock" && req.method === "POST") {
+        seo.lock(s);
+        cookie(res, s);
+        return send(res, seo.status(s));
+      }
       if (path === "/api/session" && req.method === "GET")
         return send(res, {
           name: s.name,
+          seoAccess: seo.status(s),
           preview: config.preview,
           production: "https://www.jeanlouisdavid.com.mx/",
         });
@@ -572,6 +592,10 @@ export function createStudioServer(config) {
         ) {
           const input = await json(req);
           return await locked(async () => {
+            if (config.requirePageWriter && !config.pageWriteToken)
+              throw new HttpError(503, "La edición de páginas todavía no está configurada.");
+            if (config.pageWriteToken && !pageEditors.has(s.userId))
+              throw new HttpError(403, "Tu cuenta no tiene permiso para editar las páginas.");
             const row = await page(id, s);
             if (input.revision !== row.revision)
               throw new HttpError(
@@ -580,18 +604,26 @@ export function createStudioServer(config) {
               );
             const draft = { ...row.draft },
               published = { ...row.published };
-            if (action === "/publish") Object.assign(published, draft);
-            else if (!action) {
+            const fields = new Map(snapshots.get(id).entries.map((entry) => [entry.key, entry]));
+            const isSeo = (key) => key.startsWith("@") || fields.get(key)?.kind === "seo";
+            const unlocked = seo.status(s).unlocked;
+            if (action) {
+              for (const [key, value] of Object.entries(draft)) {
+                if (!unlocked && isSeo(key)) continue;
+                if (action === "/publish") published[key] = value;
+                delete draft[key];
+              }
+            } else {
               if (
                 !input.changes ||
                 typeof input.changes !== "object" ||
                 Array.isArray(input.changes)
               )
                 throw new HttpError(400, "Cambios no válidos.");
+              if (!unlocked && Object.keys(input.changes).some(isSeo))
+                throw new HttpError(423, "Desbloquea los campos rojos con la contraseña de superadministrador SEO.");
               for (const [k, v] of Object.entries(input.changes)) {
-                const entry = snapshots
-                  .get(id)
-                  .entries.find((e) => e.key === k);
+                const entry = fields.get(k);
                 if (!entry)
                   throw new HttpError(
                     400,
@@ -605,8 +637,8 @@ export function createStudioServer(config) {
               }
             }
             const updated = (
-              await cms(`/items/site_pages/${id}`, s.access, "PATCH", {
-                draft: action ? {} : draft,
+              await cms(`/items/site_pages/${id}`, config.pageWriteToken || s.access, "PATCH", {
+                draft,
                 published,
                 revision: row.revision + 1,
               })
@@ -616,6 +648,7 @@ export function createStudioServer(config) {
               draft: updated.draft,
               published: updated.published,
               needsRebuild: action === "/publish",
+              seoPending: Object.keys(updated.draft || {}).some(isSeo),
             });
           });
         }
@@ -827,6 +860,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     publicReadToken: process.env.JLD_PUBLIC_READ_TOKEN,
     captureToken: process.env.NEWSLETTER_CAPTURE_TOKEN,
     newsletterSecret: process.env.NEWSLETTER_SECRET,
+    seoPasswordHash: process.env.STUDIO_SEO_PASSWORD_HASH,
+    seoUserIds: (process.env.STUDIO_SEO_USER_IDS || "").split(",").map((id) => id.trim()).filter(Boolean),
+    pageWriteToken: process.env.STUDIO_PAGE_WRITE_TOKEN,
+    requirePageWriter: process.env.NODE_ENV === "production",
+    pageEditorIds: (process.env.STUDIO_PAGE_EDITOR_IDS || "").split(",").map((id) => id.trim()).filter(Boolean),
     revision: process.env.RAILWAY_GIT_COMMIT_SHA,
     pages,
   });

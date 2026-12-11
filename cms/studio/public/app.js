@@ -13,6 +13,9 @@ let pages = [],
   media = [],
   choosing = false,
   busy = false;
+let seoAccess = {}, seoTimer;
+const isSeo = (key) => key.startsWith("@");
+const isMedia = (entry) => ["image", "background", "video"].includes(entry.kind);
 const names = {
   "/": "Inicio",
   "/nosotros/": "Nosotros",
@@ -109,6 +112,7 @@ async function loadPages() {
 async function start() {
   try {
     const session = await api("/api/session");
+    setSeoAccess(session.seoAccess);
     $("user-name").textContent = session.name;
     await loadPages();
     if (!modulesReady) {
@@ -205,8 +209,8 @@ function renderFields() {
           ? "Enlace · " + entry.value
           : entry.kind === "attribute"
             ? "Texto alternativo / campo · " + entry.value
-            : "Imagen · " + entry.label;
-    const button = node("button", label);
+            : (entry.kind === "video" ? "Vídeo · " : "Imagen · ") + entry.label;
+    const button = node("button", label, isMedia(entry) ? "editing-media" : "editing-text");
     button.dataset.fieldKey = entry.key;
     button.title = label;
     button.onclick = () => {
@@ -224,6 +228,8 @@ function select(key) {
   if (!selected) return;
   $("tab-content").click();
   $("field-editor").hidden = false;
+  $("field-editor").classList.toggle("editing-media", isMedia(selected));
+  $("field-editor").classList.toggle("editing-text", !isMedia(selected));
   $("field-title").textContent =
     selected.kind === "text"
       ? "Editar texto"
@@ -231,9 +237,10 @@ function select(key) {
         ? "Editar enlace"
         : selected.kind === "attribute"
           ? "Editar atributo"
-          : "Cambiar imagen";
+          : selected.kind === "video" ? "Cambiar vídeo de YouTube" : "Cambiar imagen";
   $("field-label").textContent = selected.label;
   $("field-value").value = value(selected);
+  $("field-value").placeholder = selected.kind === "video" ? "https://youtu.be/…" : "";
   $("choose-image").hidden = !["image", "background"].includes(selected.kind);
   $("rich-toolbar").hidden = selected.kind !== "text";
 }
@@ -282,12 +289,58 @@ addEventListener("message", (event) => {
   }
 });
 function seoValues() {
-  $("seo-title").value = value(entries.find((e) => e.key === "@title"));
-  $("seo-description").value = value(
-    entries.find((e) => e.key === "@description"),
-  );
+  for (const [id, key] of [["seo-title", "@title"], ["seo-description", "@description"]]) {
+    const entry = entries.find((field) => field.key === key);
+    $(id).value = entry ? value(entry) : "";
+    $(id).disabled = !entry;
+  }
   seoPreview();
 }
+function setSeoAccess(access) {
+  seoAccess = access || {};
+  clearTimeout(seoTimer);
+  const unlocked = canEditSeo();
+  for (const id of ["seo-title", "seo-description"]) $(id).readOnly = !unlocked;
+  $("apply-seo").disabled = !unlocked;
+  $("seo-toggle").disabled = !seoAccess.configured || !seoAccess.eligible;
+  $("seo-toggle").textContent = unlocked ? "Volver a proteger" : "Introducir contraseña SEO";
+  $("seo-state").textContent = unlocked
+    ? "Edición SEO desbloqueada hasta las " + new Date(seoAccess.until).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }) + "."
+    : !seoAccess.configured ? "La contraseña SEO todavía no está configurada."
+      : !seoAccess.eligible ? "Tu cuenta puede consultar estos campos. La edición está reservada al superadministrador SEO."
+        : "El título y la descripción de buscadores están protegidos.";
+  if (unlocked) seoTimer = setTimeout(() => setSeoAccess(seoAccess), Math.max(0, seoAccess.until - Date.now()));
+}
+const canEditSeo = () => seoAccess.unlocked && seoAccess.until > Date.now();
+$("seo-toggle").onclick = async () => {
+  if (canEditSeo()) {
+    try { setSeoAccess(await api("/api/seo-access/lock", "POST", {})); }
+    catch (error) { notice(error.message, true); }
+    return;
+  }
+  $("seo-unlock-form").reset();
+  $("seo-unlock-error").textContent = "";
+  $("seo-unlock").showModal();
+};
+$("seo-cancel").onclick = () => $("seo-unlock").close();
+$("seo-unlock").addEventListener("close", () => $("seo-unlock-form").reset());
+$("seo-unlock-form").onsubmit = async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  const password = form.elements.password.value;
+  form.elements.password.value = "";
+  button.disabled = true;
+  $("seo-unlock-error").textContent = "";
+  try {
+    setSeoAccess(await api("/api/seo-access/unlock", "POST", { password }));
+    $("seo-unlock").close();
+    $("seo-title").focus();
+  } catch (error) {
+    $("seo-unlock-error").textContent = error.message;
+    form.elements.password.focus();
+  } finally { button.disabled = false; }
+};
 function seoPreview() {
   $("search-title").textContent = $("seo-title").value;
   $("search-description").textContent = $("seo-description").value;
@@ -299,8 +352,14 @@ function seoPreview() {
 $("seo-title").oninput = seoPreview;
 $("seo-description").oninput = seoPreview;
 $("apply-seo").onclick = () => {
-  pending["@title"] = $("seo-title").value;
-  pending["@description"] = $("seo-description").value;
+  if (!canEditSeo()) return setSeoAccess(seoAccess);
+  for (const [id, key] of [["seo-title", "@title"], ["seo-description", "@description"]]) {
+    const entry = entries.find((field) => field.key === key);
+    if (!entry) continue;
+    const saved = current.draft?.[key] ?? current.published?.[key] ?? entry.value;
+    if ($(id).value === saved) delete pending[key];
+    else pending[key] = $(id).value;
+  }
   notice("SEO aplicado al borrador. Pulsa Guardar borrador.");
 };
 $("tab-content").onclick = () => {
@@ -310,23 +369,27 @@ $("tab-content").onclick = () => {
   $("tab-seo").classList.remove("active");
 };
 $("tab-seo").onclick = () => {
+  api("/api/seo-access").then(setSeoAccess).catch((error) => notice(error.message, true));
   $("content-panel").hidden = true;
   $("seo-panel").hidden = false;
   $("tab-seo").classList.add("active");
   $("tab-content").classList.remove("active");
 };
+$("legend-seo").onclick = () => $("tab-seo").click();
 async function saving(action) {
   if (busy) return;
   busy = true;
   for (const id of ["save", "publish", "discard"]) $(id).disabled = true;
   try {
-    if (action !== "discard" && changed()) {
+    const unlocked = canEditSeo();
+    const changes = Object.fromEntries(Object.entries(pending).filter(([key]) => unlocked || !isSeo(key)));
+    if (action !== "discard" && Object.keys(changes).length) {
       const result = await api("/api/pages/" + current.id, "PATCH", {
         revision: current.revision,
-        changes: pending,
+        changes,
       });
       Object.assign(current, result);
-      pending = {};
+      for (const key of Object.keys(changes)) if (pending[key] === changes[key]) delete pending[key];
     }
     if (action === "publish") {
       const result = await api(
@@ -335,7 +398,7 @@ async function saving(action) {
         { revision: current.revision },
       );
       Object.assign(current, result);
-      await rebuild();
+      await rebuild(!unlocked && (result.seoPending || Object.keys(pending).some(isSeo)));
     } else if (action === "discard") {
       const result = await api(
         "/api/pages/" + current.id + "/discard",
@@ -343,12 +406,18 @@ async function saving(action) {
         { revision: current.revision },
       );
       Object.assign(current, result);
-      pending = {};
-      notice("Borrador descartado.");
-    } else notice("Borrador guardado. La web todavía no ha cambiado.");
+      for (const key of Object.keys(pending)) if (unlocked || !isSeo(key)) delete pending[key];
+      notice(result.seoPending || Object.keys(pending).some(isSeo)
+        ? "Se descartó el contenido editable. El borrador SEO sigue protegido."
+        : "Borrador descartado.");
+    } else notice(!unlocked && Object.keys(pending).some(isSeo)
+      ? "Los cambios del contenido se conservaron. Desbloquea SEO para guardar los campos rojos pendientes."
+      : "Borrador guardado. La web todavía no ha cambiado.");
+    seoValues();
     reloadPreview();
     await loadPages();
   } catch (e) {
+    api("/api/seo-access").then(setSeoAccess).catch(() => {});
     notice(e.message, true);
   } finally {
     busy = false;
@@ -361,9 +430,10 @@ $("discard").onclick = () => {
   if (confirm("¿Descartar todos los cambios de este borrador?"))
     saving("discard");
 };
-async function rebuild() {
+async function rebuild(seoPending = false) {
   const result = await api("/api/rebuild", "POST", {});
-  notice(result.message);
+  const reminder = seoPending ? " El borrador SEO sigue protegido." : "";
+  notice(result.message + reminder);
   const expected = result.revision;
   let attempts = 0;
   const poll = async () => {
@@ -371,7 +441,7 @@ async function rebuild() {
       const status = await api("/api/publication");
       if (status.ready && status.revision === expected) {
         notice(
-          "Vista previa actualizada y verificada. El dominio público mantiene su versión actual.",
+          "Vista previa actualizada y verificada. El dominio público mantiene su versión actual." + reminder,
         );
         return;
       }

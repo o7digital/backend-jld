@@ -24,14 +24,14 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("click", (event) => {
     if (event.target.closest("a,button,input,form")) event.preventDefault();
     const node = event.target.closest(
-      "[data-jld-edit-image],[data-jld-edit-background]",
+      "[data-jld-edit-image],[data-jld-edit-background],[data-jld-edit-video]",
     );
     if (node) {
       event.preventDefault();
       parent.postMessage(
         {
           type: "select",
-          key: node.dataset.jldEditImage || node.dataset.jldEditBackground,
+          key: node.dataset.jldEditImage || node.dataset.jldEditBackground || node.dataset.jldEditVideo,
         },
         origin,
       );
@@ -48,6 +48,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const key = event.data.key;
     if (!/^[a-f0-9]{20}$/.test(key)) return;
     const node = document.querySelector(
+      `.jld-video-preview[data-jld-edit-video="${key}"]`,
+    ) || document.querySelector(
       `[data-jld-edit="${key}"],[data-jld-edit-image="${key}"],[data-jld-edit-background="${key}"]`,
     );
     node?.scrollIntoView({ block: "center", behavior: "smooth" });

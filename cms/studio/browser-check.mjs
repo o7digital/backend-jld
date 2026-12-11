@@ -109,11 +109,22 @@ try {
   state = await (await page.request.get(base + "/api/pages/" + row.id)).json();
   assert.match(state.draft[image.key], /^directus:\/\//);
   await page.locator("#tab-seo").click();
-  await page.locator("#seo-title").fill("Jean Louis David · revisión privada");
-  await page.locator("#apply-seo").click();
-  await save();
-  state = await (await page.request.get(base + "/api/pages/" + row.id)).json();
-  assert.equal(state.draft["@title"], "Jean Louis David · revisión privada");
+  assert(await page.locator("#seo-title").evaluate((field) => field.readOnly));
+  if (process.env.STUDIO_CHECK_SEO === "1") {
+    const handoff = await readFile(join(homedir(), ".local/share/jld-studio/seo-superadmin-access.txt"), "utf8");
+    const password = handoff.match(/^Contraseña de superadministrador SEO : (.+)$/m)?.[1];
+    assert(password);
+    await page.locator("#seo-toggle").click();
+    const form = page.locator("#seo-unlock-form");
+    await form.locator("[name=password]").fill(password);
+    await form.locator("[type=submit]").click();
+    await page.locator("#seo-unlock").waitFor({ state: "hidden" });
+    await page.locator("#seo-title").fill("Jean Louis David · revisión privada");
+    await page.locator("#apply-seo").click();
+    await save();
+    state = await (await page.request.get(base + "/api/pages/" + row.id)).json();
+    assert.equal(state.draft["@title"], "Jean Louis David · revisión privada");
+  }
   assert.deepEqual(state.published, original.published);
   const ready = await page.request.get(
     base + "/media/" + state.draft[image.key].slice(11),
@@ -132,6 +143,11 @@ try {
   state = await (await page.request.get(base + "/api/pages/" + row.id)).json();
   assert.deepEqual(state.draft, original.draft);
   assert.deepEqual(state.published, original.published);
+  if (process.env.STUDIO_CHECK_SEO === "1") {
+    await page.locator("#tab-seo").click();
+    await page.locator("#seo-toggle").filter({ hasText: "Volver a proteger" }).click();
+    await page.waitForFunction(() => document.getElementById("seo-title").readOnly);
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   assert(
     await page.evaluate(

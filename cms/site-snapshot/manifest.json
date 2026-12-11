@@ -1,9 +1,9 @@
 {
   "repository": "https://github.com/o7digital/jeanlouisdavid",
-  "commit": "a73b04a8f948e105287917a348bea8ce190f622c",
+  "commit": "9dda5c3f9c1f4cf769e6971a14e4329de3c27f48",
   "pageCount": 36,
   "files": {
-    "cms/site-snapshot/pages.json": "d9d568176d5234add829106cf09aa61aff731c637868c3335fb6217ccbc5de76",
+    "cms/site-snapshot/pages.json": "2da3caa1b34432484f5dfddbcda22fd776b131d88dac5c8db3531cc19b009e43",
     "cms/studio/assets/_astro/_slug_.BybvqD2u.css": "16ad08b45f2005d24e140094a57664abe2eb39e8749502b5d88c55de06f1c9b9",
     "cms/studio/assets/marketing-site.css": "2f53bbc4c8991dc1f5be94b685f66e49f11d62cc9eca751ef832d9e181ae8f73"
   }

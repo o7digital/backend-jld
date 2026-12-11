@@ -18,6 +18,10 @@ Mapa mental reprend le moteur O7 du CRM : idées, sous-thèmes, connexions, dess
 
 Les collections `site_pages`, `studio_promotions`, `public_promotions`, `studio_newsletters`, `newsletter_publications`, `newsletter_subscribers`, `newsletter_dispatch` et `studio_editorial` conservent leurs données. Les accès techniques restent sur Railway ; aucune identité Nathalie ou Suites Mine n'est utilisée. Les sessions sont HttpOnly et Secure ; les écritures exigent une origine exacte autorisée et les droits du compte connecté.
 
+Dans l’éditeur visuel, le vert repère les contenus courants et le bleu les photos et les vidéos. Les vidéos YouTube existantes peuvent être remplacées par leur lien, par exemple dans la collection Plurality. Le rouge repère le titre et la description destinés aux moteurs de recherche ; les titres visibles restent verts. Le mot de passe distinct débloque le rouge pendant quinze minutes pour les comptes autorisés dans `STUDIO_SEO_USER_IDS`. Le verrouillage manuel conserve les brouillons, et la publication ou l’abandon d’un brouillon vert ou bleu ne touche pas au brouillon SEO quand il est verrouillé.
+
+Railway conserve seulement l’empreinte `STUDIO_SEO_PASSWORD_HASH`. Le propriétaire récupère la clé dans `~/.local/share/jld-studio/seo-superadmin-access.txt`. Les comptes éditeurs ont uniquement la lecture Directus de `site_pages` : le serveur passe les écritures vérifiées pour `STUDIO_PAGE_EDITOR_IDS` par `STUDIO_PAGE_WRITE_TOKEN`, un compte technique limité à la lecture et mise à jour de `site_pages`. Les comptes d’infrastructure Directus restent réservés à l’administration. L’ancien cookie Studio devra être renouvelé à la connexion.
+
 `STUDIO_ORIGIN` est l'URL canonique du Studio. `STUDIO_ALLOWED_ORIGINS` contient les autres origines exactes autorisées, séparées par des virgules : l'URL Railway historique et l'alias Git `dev` Vercel. Ajouter explicitement une origine avant de l'utiliser pour une connexion ; ne pas autoriser tous les sous-domaines Vercel.
 
 ## Développement et livraison

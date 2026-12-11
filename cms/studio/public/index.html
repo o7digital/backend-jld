@@ -118,11 +118,12 @@
               </button>
             </div>
           </div>
-          <p class="editor-help">
-            Verde: textos editables · Azul: imágenes · Los borradores permanecen
-            privados. La actualización afecta únicamente a la vista previa de
-            desarrollo.
-          </p>
+          <ul class="editor-legend" aria-label="Colores de edición">
+            <li class="editing-text">Verde · Contenido editable</li>
+            <li class="editing-media">Azul · Fotos y vídeos</li>
+            <li class="editing-seo"><button id="legend-seo" type="button">Rojo · SEO protegido</button></li>
+          </ul>
+          <p class="editor-help">Los borradores son privados. La actualización solo afecta a la vista previa.</p>
           <div class="editor-layout">
             <div class="preview-wrap">
               <div class="device-bar">
@@ -144,13 +145,12 @@
               <div id="content-panel">
                 <h2 id="field-title">Selecciona un contenido</h2>
                 <p id="field-help">
-                  Haz clic en el texto o la imagen dentro de la página. También
-                  puedes buscarlo aquí.
+                  Haz clic en un texto, foto o vídeo dentro de la página o búscalo aquí.
                 </p>
                 <input
                   id="field-search"
                   type="search"
-                  placeholder="Buscar texto, imagen o enlace"
+                  placeholder="Buscar texto, foto, vídeo o enlace"
                   aria-label="Buscar campos"
                 />
                 <div id="field-list"></div>
@@ -170,18 +170,17 @@
                 </div>
               </div>
               <div id="seo-panel" hidden>
-                <h2>Cómo te encuentran.</h2>
-                <p>
-                  Cuida el título y la descripción que se muestran en los
-                  buscadores.
-                </p>
-                <label>Título SEO<input id="seo-title" maxlength="160" /></label
+                <h2>SEO · Campos protegidos</h2>
+                <p id="seo-state" role="status">El título y la descripción de buscadores están protegidos.</p>
+                <button id="seo-toggle" class="secondary" type="button" disabled>Introducir contraseña SEO</button>
+                <label>Título SEO<input id="seo-title" maxlength="160" readonly /></label
                 ><small id="title-length"></small
                 ><label
                   >Descripción SEO<textarea
                     id="seo-description"
                     rows="5"
                     maxlength="400"
+                    readonly
                   ></textarea></label
                 ><small id="description-length"></small>
                 <div class="search-preview">
@@ -189,7 +188,7 @@
                   <h3 id="search-title"></h3>
                   <p id="search-description"></p>
                 </div>
-                <button id="apply-seo" class="primary">
+                <button id="apply-seo" class="primary" disabled>
                   Aplicar SEO al borrador
                 </button>
               </div>
@@ -619,15 +618,27 @@
             el entorno de desarrollo. Espera la confirmación del build. El
             dominio público mantiene su versión actual.
           </p>
-          <h2>Imágenes y SEO</h2>
+          <h2>Textos, medios y SEO</h2>
           <p>
-            La biblioteca permite subir fotografías y elegirlas desde el editor.
-            En SEO, edita el título y la descripción de cada página. Añade
-            textos alternativos descriptivos a tus imágenes.
+            Verde: títulos visibles y otros textos del sitio. Azul: fotos y enlaces de vídeos de YouTube existentes. Rojo: título y descripción de buscadores; solo se editan con la contraseña de superadministrador SEO.
           </p>
         </section>
       </main>
     </div>
+    <dialog id="seo-unlock" class="seo-unlock" aria-labelledby="seo-unlock-title">
+      <form id="seo-unlock-form">
+        <h2 id="seo-unlock-title">Desbloquear edición SEO</h2>
+        <p>Usa tu contraseña de superadministrador SEO, distinta de la de entrada. El acceso dura 15 minutos.</p>
+        <label>Contraseña de superadministrador SEO
+          <input name="password" type="password" autocomplete="off" required maxlength="200" />
+        </label>
+        <p id="seo-unlock-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button id="seo-cancel" class="secondary" type="button">Cancelar</button>
+          <button class="primary" type="submit">Desbloquear campos rojos</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="media-dialog">
       <div class="dialog-heading">
         <h2>Elige tu imagen</h2>
