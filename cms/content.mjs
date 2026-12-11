@@ -276,15 +276,15 @@ export function editDocument(
       )
         return entry("text", child.value, child);
       walk(child);
+      const videoKey = preview && attr(child, "data-jld-edit-video");
+      if (videoKey) {
+        const button = parseFragment('<button type="button" class="jld-video-preview">Vídeo de YouTube · Editar enlace</button>').childNodes[0];
+        setAttr(button, "data-jld-edit-video", videoKey);
+        return [button, child];
+      }
       return [child];
     });
     for (const child of node.childNodes) child.parentNode = node;
-    if (preview && hasVideo) {
-      const button = parseFragment('<button type="button" class="jld-video-preview">Vídeo de YouTube · Editar enlace</button>').childNodes[0];
-      setAttr(button, "data-jld-edit-video", attr(node, "data-jld-edit-video"));
-      button.parentNode = node;
-      node.childNodes.unshift(button);
-    }
   }
   walk(doc);
   function seo(node) {
@@ -438,6 +438,9 @@ export function previewDocument(html, changes, site, mediaUrl, origin) {
     `<base href="${site}"><meta name="robots" content="noindex,nofollow"><style>[data-jld-edit]{cursor:text;outline:1px dashed #00805a;outline-offset:3px}[data-jld-edit]:hover,[data-jld-edit]:focus{outline:2px solid #00805a;background:#d1fae5;color:#111}[data-jld-edit-image],[data-jld-edit-background],[data-jld-edit-video]{cursor:pointer;outline:2px solid #2563eb;outline-offset:2px}[data-jld-edit-image]:hover,[data-jld-edit-background]:hover,[data-jld-edit-video]:hover{outline-width:4px}.jld-video-preview{display:block;position:absolute;z-index:2;left:1rem;top:1rem;padding:.6rem 1rem;background:#eaf1ff;color:#153d89;border:2px solid #2563eb;border-radius:6px;font:600 15px system-ui}html{scroll-behavior:auto!important}*{animation:none!important;transition:none!important}.avia-slideshow-inner>li{visibility:visible!important;opacity:1!important}.avia-slideshow-inner>li:not(:first-child){display:none!important}.avia-slideshow-inner{min-height:450px}a{cursor:pointer}body{overflow-x:hidden}</style><script src="${origin}/editor-frame.js" defer></script>`,
   );
   head.childNodes.unshift(extra.childNodes.shift());
+  const style = extra.childNodes.find((child) => child.tagName === "style");
+  const css = style.childNodes[0];
+  css.value += ".jld-video-preview{position:relative;left:auto;top:auto;margin:1rem 0;scroll-margin-block:120px}.avia-video[data-jld-edit-video] .av-click-to-play-overlay{display:none!important}";
   head.childNodes.push(...extra.childNodes);
   return serialize(doc);
 }
