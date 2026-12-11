@@ -25,12 +25,13 @@ function notify(text, error = false) {
 }
 
 function edit(item) {
-  const { sku, brand, name, variant, image, priceCents, santaFe, polanco, active, offer } = item;
-  const fields = { sku, brand, name, variant, image, santaFe, polanco, price: priceCents / 100,
+  const { sku, brand, name, variant, image, collection, description, demo, priceCents, santaFe, polanco, active, offer } = item;
+  const fields = { sku, brand, name, variant, image, collection, description, santaFe, polanco, price: priceCents / 100,
     offerPrice: offer ? offer.priceCents / 100 : '', start: offer ? localDate.format(new Date(offer.startsAt)).replace(' ', 'T') : '',
     end: offer ? localDate.format(new Date(offer.endsAt)).replace(' ', 'T') : '' };
   for (const [key, value] of Object.entries(fields)) form.elements.namedItem(key).value = value;
   form.elements.namedItem('active').checked = active;
+  form.elements.namedItem('demo').checked = demo;
   form.elements.namedItem('sku').readOnly = true;
   form.elements.namedItem('name').focus();
 }
@@ -91,12 +92,12 @@ for (const checkbox of switches) checkbox.onchange = () => change(
 form.onreset = () => { form.elements.namedItem('sku').readOnly = false; };
 form.onsubmit = (event) => {
   event.preventDefault();
-  const { sku, brand, name, variant, image, price, santaFe, polanco, active, offerPrice, start, end } = Object.fromEntries(new FormData(form));
+  const { sku, brand, name, variant, image, collection, description, demo, price, santaFe, polanco, active, offerPrice, start, end } = Object.fromEntries(new FormData(form));
   if ((offerPrice || start || end) && !(offerPrice && start && end)) return notify('Completa el precio y las dos fechas de la oferta.', true);
   const toUtc = (value) => new Date(`${value}:00-06:00`).toISOString();
   const cents = (value) => Math.round(Number(value) * 100);
   const offer = offerPrice ? { priceCents: cents(offerPrice), startsAt: toUtc(start), endsAt: toUtc(end) } : null;
-  const product = { sku, brand, name, variant, image, priceCents: cents(price), santaFe: Number(santaFe), polanco: Number(polanco), active: Boolean(active), offer };
+  const product = { sku, brand, name, variant, image, collection, description, demo: Boolean(demo), priceCents: cents(price), santaFe: Number(santaFe), polanco: Number(polanco), active: Boolean(active), offer };
   void change(() => request('/products', 'PUT', { products: [product] }), 'Referencia guardada.');
 };
 

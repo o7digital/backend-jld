@@ -1,0 +1,40 @@
+[
+  {
+    "sku": "DEMO-KER-BAIN-SATIN", "brand": "kerastase", "collection": "Nutritive", "name": "Bain Satin", "variant": "250 ml",
+    "description": "Shampoo nutritivo de uso diario para cabello seco. Limpia suavemente y deja el cabello ligero y fácil de peinar.",
+    "image": "https://www.kerastase.com.mx/-/media/project/loreal/brand-sites/kerastase/americas/latam/products/nutritive/bain-satin/ker_nutritive_2023_perfect_execution_packshot_3474637154912_es-v3.png?rev=-1",
+    "priceCents": 72000, "santaFe": 9, "polanco": 5, "active": true, "demo": true,
+    "offer": { "priceCents": 61000, "startsAt": "2026-12-01T00:00:00Z", "endsAt": "2027-12-31T00:00:00Z" }
+  },
+  {
+    "sku": "DEMO-KER-MASQUINTENSE", "brand": "kerastase", "collection": "Nutritive", "name": "Masquintense", "variant": "200 ml",
+    "description": "Mascarilla de nutrición intensa para cabello seco, fino a medio. Después del lavado, aplícala en medios y puntas.",
+    "image": "https://www.kerastase.com.mx/-/media/project/loreal/brand-sites/kerastase/americas/latam/products/nutritive/masquintense/ker_nutritive_2023_perfect_execution_packshot_3474637154967_es.png?rev=-1",
+    "priceCents": 113000, "santaFe": 6, "polanco": 3, "active": true, "demo": true
+  },
+  {
+    "sku": "DEMO-KER-BAIN-HYDRA", "brand": "kerastase", "collection": "Genesis", "name": "Bain Hydra-Fortifiant", "variant": "250 ml",
+    "description": "Shampoo fortificante para cabello fino o debilitado. Limpia el cuero cabelludo y ayuda a cuidar la fibra propensa al quiebre.",
+    "image": "https://www.kerastase.com.mx/-/media/project/loreal/brand-sites/kerastase/americas/latam/products/genesis/bain-hydra-fortifiant-genesis-250ml-01-kerastase_1000x1000.png?rev=-1",
+    "priceCents": 79000, "santaFe": 7, "polanco": 4, "active": true, "demo": true
+  },
+  {
+    "sku": "DEMO-KER-SERUM-GENESIS", "brand": "kerastase", "collection": "Genesis", "name": "Sérum Anti-Chute Fortifiant", "variant": "90 ml",
+    "description": "Sérum de uso diario para el cuero cabelludo. Se aplica directamente en las raíces y se deja actuar sin enjuagar.",
+    "image": "https://www.kerastase.com.mx/-/media/project/loreal/brand-sites/kerastase/americas/latam/products/genesis/serum-anti-chute-fortifiant/serum-anti-chute-fortifiant-genesis-90ml-01-kerastase_optimized.png?rev=-1",
+    "priceCents": 144000, "santaFe": 3, "polanco": 6, "active": true, "demo": true
+  },
+  {
+    "sku": "DEMO-KER-BAIN-ULTRA-VIOLET", "brand": "kerastase", "collection": "Blond Absolu", "name": "Bain Ultra-Violet", "variant": "250 ml",
+    "description": "Shampoo violeta para cabello rubio, decolorado o con mechas. Ayuda a neutralizar los tonos cálidos no deseados.",
+    "image": "https://www.kerastase.com.mx/-/media/project/loreal/brand-sites/kerastase/americas/latam/products/blond-absolu/product-pages/packshots/kerastase-blond-absolu-bain-ultra-violet-250ml-recto-1000.jpg?rev=850756a62b434523a1e390423a64abb7",
+    "priceCents": 82500, "santaFe": 4, "polanco": 0, "active": true, "demo": true
+  },
+  {
+    "sku": "DEMO-KER-ELIXIR-ULTIME", "brand": "kerastase", "collection": "Elixir Ultime", "name": "L’Huile Originale", "variant": "75 ml",
+    "description": "Aceite capilar recargable y ligero para dar brillo. Aplícalo en medios y puntas sobre el cabello húmedo o seco.",
+    "image": "https://www.kerastase.com.mx/-/media/project/loreal/brand-sites/kerastase/americas/latam/homepage/a1/pack1/34746/ker_elixir_24_packshot_75ml_3474637215125_1x1_v2.jpg?ch=351&cw=351&cx=0&cy=0&hash=2A863CEF022E84F326BF9F1F78406EF9&rev=e9958f66fb774c8fa8672e61679d7dfa",
+    "priceCents": 129000, "santaFe": 6, "polanco": 8, "active": true, "demo": true,
+    "offer": { "priceCents": 109000, "startsAt": "2026-12-01T00:00:00Z", "endsAt": "2027-12-31T00:00:00Z" }
+  }
+]

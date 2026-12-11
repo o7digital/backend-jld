@@ -13,11 +13,14 @@ test("sections, offers and holds use authoritative inventory for each salon", ()
   const store = createStore(":memory:", () => time);
   try {
     const offer = { priceCents: 8500, startsAt: new Date(time).toISOString(), endsAt: new Date(time + 600_000).toISOString() };
-    store.import([{ ...product, offer }, { ...product, sku: "QA-002", brand: "jean-louis-david" }]);
+    store.import([{ ...product, offer, collection: "Genesis", description: "Descripción de prueba", demo: true }, { ...product, sku: "QA-002", brand: "jean-louis-david" }]);
     assert.deepEqual(store.catalog("santa-fe"), { enabled: false, currency: "MXN", products: [] });
     assert.throws(() => store.import([{ ...product, name: "Cambio" }, { ...product, sku: "QA-INVALID", priceCents: 0 }]), { status: 400 });
     store.set("shop", true);
     assert.equal(store.catalog("santa-fe").products.length, 1);
+    assert.equal(store.catalog("santa-fe").products[0].collection, "Genesis");
+    assert.equal(store.catalog("santa-fe").products[0].description, "Descripción de prueba");
+    assert.equal(store.catalog("santa-fe").products[0].demo, true);
     const order = store.createOrder("santa-fe", [{ sku: product.sku, quantity: 2, priceCents: 1 }]);
     assert.equal(order.items[0].name, product.name);
     assert.equal(order.totalCents, 17000);

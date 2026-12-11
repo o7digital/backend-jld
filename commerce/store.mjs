@@ -20,6 +20,11 @@ export function productFields(input) {
     throw problem(400, "Revisa SKU, marca, nombre, precio y existencias por salón.");
   const variant = input.variant ?? "";
   const image = input.image ?? "";
+  const collection = input.collection ?? "";
+  const description = input.description ?? "";
+  const demo = input.demo ?? false;
+  if (typeof collection !== "string" || collection.length > 80 || typeof description !== "string" || description.length > 800 || typeof demo !== "boolean")
+    throw problem(400, "Revisa la colección, la descripción y el estado de demostración.");
   if (typeof variant !== "string" || variant.length > 80 || typeof image !== "string" || image.length > 700)
     throw problem(400, "Variante o imagen no válida.");
   if (image) {
@@ -35,7 +40,7 @@ export function productFields(input) {
     offer = { priceCents, startsAt: Date.parse(startsAt), endsAt: Date.parse(endsAt) };
   }
   return { sku: input.sku, brand: input.brand, name: input.name.trim(), variant, image, priceCents: input.priceCents,
-    santaFe: input.santaFe, polanco: input.polanco, active: input.active, offer };
+    santaFe: input.santaFe, polanco: input.polanco, active: input.active, offer, presentation: { collection: collection.trim(), description: description.trim(), demo } };
 }
 
 export function createStore(path, now = Date.now) {
@@ -63,9 +68,13 @@ export function createStore(path, now = Date.now) {
     );
     CREATE INDEX IF NOT EXISTS order_item_sku ON order_items(sku);
     CREATE INDEX IF NOT EXISTS order_hold_expiry ON orders(salon, state, expires);`);
+  if (!db.prepare("PRAGMA table_info(products)").all().some((column) => column.name === "presentation")) {
+    db.exec("ALTER TABLE products ADD COLUMN presentation TEXT NOT NULL DEFAULT '{}'");
+  }
+  const presentation = (row) => ({ collection: "", description: "", demo: false, ...JSON.parse(row.presentation) });
   const settings = () => Object.fromEntries(db.prepare("SELECT * FROM settings").all().map((entry) => [entry.key, Boolean(entry.enabled)]));
   const toProduct = (row) => ({ sku: row.sku, brand: row.brand, name: row.name, variant: row.variant, image: row.image,
-    priceCents: row.price_cents, santaFe: row.santa_fe, polanco: row.polanco, active: Boolean(row.active),
+    priceCents: row.price_cents, santaFe: row.santa_fe, polanco: row.polanco, active: Boolean(row.active), ...presentation(row),
     offer: row.offer_price === null ? null : {priceCents: row.offer_price, startsAt: new Date(row.offer_start).toISOString(), endsAt: new Date(row.offer_end).toISOString()} });
   const transaction = (work) => {
     db.exec("BEGIN IMMEDIATE");
@@ -120,15 +129,16 @@ export function createStore(path, now = Date.now) {
       const rows = items.map(productFields);
       if (new Set(rows.map((row) => row.sku)).size !== rows.length) throw problem(400, "El archivo contiene un SKU duplicado.");
       return transaction(() => {
-        const upsert = db.prepare(`INSERT INTO products VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(sku) DO UPDATE SET
+        const upsert = db.prepare(`INSERT INTO products (sku,brand,name,variant,image,price_cents,santa_fe,polanco,active,
+          offer_price,offer_start,offer_end,presentation) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(sku) DO UPDATE SET
           brand=excluded.brand, name=excluded.name, variant=excluded.variant, image=excluded.image,
           price_cents=excluded.price_cents, santa_fe=excluded.santa_fe, polanco=excluded.polanco, active=excluded.active,
-          offer_price=excluded.offer_price, offer_start=excluded.offer_start, offer_end=excluded.offer_end`);
+          offer_price=excluded.offer_price, offer_start=excluded.offer_start, offer_end=excluded.offer_end, presentation=excluded.presentation`);
         const time = now();
         for (const row of rows) {
           if (reserved.get(row.sku, "santa-fe", time).quantity > row.santaFe || reserved.get(row.sku, "polanco", time).quantity > row.polanco)
             throw problem(409, `El stock de ${row.sku} es menor que la cantidad reservada.`);
-          upsert.run(row.sku,row.brand,row.name,row.variant,row.image,row.priceCents,row.santaFe,row.polanco,Number(row.active),row.offer?.priceCents ?? null,row.offer?.startsAt ?? null,row.offer?.endsAt ?? null);
+          upsert.run(row.sku,row.brand,row.name,row.variant,row.image,row.priceCents,row.santaFe,row.polanco,Number(row.active),row.offer?.priceCents ?? null,row.offer?.startsAt ?? null,row.offer?.endsAt ?? null, JSON.stringify(row.presentation));
         }
         return { imported: rows.length };
       });
@@ -147,7 +157,7 @@ export function createStore(path, now = Date.now) {
       const config = settings(), time = now();
       const products = config.shop ? allProducts.all().filter((row) => row.active && config[row.brand]).map((row) => {
         const priceCents = salePrice(row,time);
-        return {sku:row.sku,brand:row.brand,name:row.name,variant:row.variant,image:row.image,
+        return {sku:row.sku,brand:row.brand,name:row.name,variant:row.variant,image:row.image, ...presentation(row),
           priceCents, compareAtCents: priceCents < row.price_cents ? row.price_cents : null, available: availability(row,salon,time)};
       }) : [];
       return { enabled: config.shop, currency: "MXN", products };

@@ -43,13 +43,16 @@
         <label>SKU <input name="sku" pattern="[A-Z0-9][A-Z0-9_.\-]{0,59}" required></label>
         <label>Marca <select name="brand"><option value="kerastase">Kérastase</option><option value="jean-louis-david">Jean Louis David</option></select></label>
         <label>Nombre <input name="name" maxlength="140" required></label>
+        <label>Colección <input name="collection" maxlength="80"></label>
         <label>Variante o tamaño <input name="variant" maxlength="80"></label>
         <label>Precio (MXN) <input name="price" type="number" step="0.01" min="0.01" max="100000" required></label>
         <label>Stock Santa Fe <input name="santaFe" type="number" min="0" max="10000" value="0" required></label>
         <label>Stock Polanco <input name="polanco" type="number" min="0" max="10000" value="0" required></label>
         <label>Imagen HTTPS <input name="image" type="url" maxlength="700"></label>
       </div>
+      <label>Descripción <textarea name="description" rows="3" maxlength="800"></textarea></label>
       <label><input type="checkbox" name="active"> Publicar referencia en la tienda de prueba</label>
+      <label><input type="checkbox" name="demo"> Precio e inventario de demostración</label>
       <fieldset><legend>Oferta (opcional)</legend><div class="fields">
         <label>Precio (MXN) <input name="offerPrice" type="number" step="0.01" min="0.01" max="100000"></label>
         <label>Inicio · Ciudad de México <input name="start" type="datetime-local"></label>
