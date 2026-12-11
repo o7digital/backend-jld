@@ -8,7 +8,7 @@
     "start": "node cms/studio/server.mjs",
     "prebuild": "node -e \"if (process.env.VERCEL_ENV === 'production' || process.env.VERCEL_TARGET_ENV === 'production') { console.error('JLD dev2: preview deployments only.'); process.exit(1); }\"",
     "build": "node cms/studio/mindmap-source/build.mjs && node scripts/build.mjs",
-    "check": "node --check cms/studio/server.mjs && node --check cms/studio/marketing.mjs && node --check cms/studio/editorial.mjs && node --check cms/studio/public/app.js && node --check cms/studio/public/marketing-ui.js && node --check cms/studio/public/editor-frame.js",
+    "check": "node --check cms/studio/server.mjs && node --check cms/studio/marketing.mjs && node --check cms/studio/editorial.mjs && node --check cms/studio/public/app.js && node --check cms/studio/public/marketing-ui.js && node --check cms/studio/public/editor-frame.js && node --check commerce/server.mjs && node --check commerce/store.mjs && node --check commerce/admin.js",
     "test": "node --test cms/*.test.mjs cms/studio/*.test.mjs tests/*.test.mjs",
     "sync:website": "node scripts/sync-website.mjs",
     "deploy:studio": "node scripts/deploy-studio.mjs"

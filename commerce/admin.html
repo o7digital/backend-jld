@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gestión de tienda · Jean Louis David</title>
+  <style>
+    body{margin:0;background:#f7f5f0;color:#24201a;font:16px/1.5 system-ui,sans-serif}main{max-width:68rem;margin:auto;padding:2rem 1rem}h1,h2{font-family:Georgia,serif}h1{font-size:clamp(2rem,6vw,3.5rem);margin:.5rem 0}section{background:#fff;border:1px solid #dcd6ca;border-radius:.4rem;padding:1rem;margin:1rem 0}label{display:grid;gap:.25rem}label:has([type=checkbox]){display:flex;align-items:center}form{display:grid;gap:.75rem}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.75rem}fieldset{border:1px solid #dcd6ca;padding:.75rem}.actions{display:flex;gap:.6rem;flex-wrap:wrap}input,select,textarea,button{font:inherit;padding:.4rem;min-width:0}button{cursor:pointer}button[type=submit]{background:#24201a;color:white;border:1px solid #24201a;padding:.45rem .9rem;border-radius:.25rem}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.45rem;border-bottom:1px solid #dcd6ca}.scroll{overflow:auto}#message{min-height:1.5em}.error{color:#a01a16}summary{cursor:pointer}
+  </style>
+  <script type="module" src="/gestion.js"></script>
+</head>
+<body>
+<main>
+  <p>JEAN LOUIS DAVID MÉXICO · DEV2</p>
+  <h1>Gestión de tienda</h1>
+  <p>Importa las referencias del salón y controla su disponibilidad en el sitio de prueba.</p>
+  <p id="message" role="status"></p>
+  <section aria-labelledby="settings-title">
+    <h2 id="settings-title">Disponibilidad</h2>
+    <label><input type="checkbox" data-setting="shop" disabled> Activar tienda de prueba</label>
+    <label><input type="checkbox" data-setting="kerastase" disabled> Mostrar Kérastase</label>
+    <label><input type="checkbox" data-setting="jean-louis-david" disabled> Mostrar Jean Louis David</label>
+  </section>
+  <section aria-labelledby="catalog-title">
+    <h2 id="catalog-title">Catálogo</h2>
+    <p id="empty">Consultando catálogo…</p>
+    <div id="inventory" class="scroll" hidden>
+      <table><thead><tr><th>SKU</th><th>Producto</th><th>Precio MXN</th><th>Santa Fe</th><th>Polanco</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="products"></tbody></table>
+    </div>
+    <details>
+      <summary>Importar catálogo JSON</summary>
+      <form id="import">
+        <label>Archivo del salón <input name="catalog" type="file" accept="application/json,.json" required></label>
+        <p>Usa una lista de referencias con <code>sku</code>, <code>brand</code>, <code>name</code>, <code>priceCents</code>, <code>santaFe</code>, <code>polanco</code> y <code>active</code>. Opcionales: <code>variant</code>, <code>image</code> y <code>offer</code>.</p>
+        <div><button type="submit">Importar referencias</button></div>
+      </form>
+    </details>
+  </section>
+  <section aria-labelledby="product-title">
+    <h2 id="product-title">Editar una referencia</h2>
+    <form id="product">
+      <div class="fields">
+        <label>SKU <input name="sku" pattern="[A-Z0-9][A-Z0-9_.\-]{0,59}" required></label>
+        <label>Marca <select name="brand"><option value="kerastase">Kérastase</option><option value="jean-louis-david">Jean Louis David</option></select></label>
+        <label>Nombre <input name="name" maxlength="140" required></label>
+        <label>Variante o tamaño <input name="variant" maxlength="80"></label>
+        <label>Precio (MXN) <input name="price" type="number" step="0.01" min="0.01" max="100000" required></label>
+        <label>Stock Santa Fe <input name="santaFe" type="number" min="0" max="10000" value="0" required></label>
+        <label>Stock Polanco <input name="polanco" type="number" min="0" max="10000" value="0" required></label>
+        <label>Imagen HTTPS <input name="image" type="url" maxlength="700"></label>
+      </div>
+      <label><input type="checkbox" name="active"> Publicar referencia en la tienda de prueba</label>
+      <fieldset><legend>Oferta (opcional)</legend><div class="fields">
+        <label>Precio (MXN) <input name="offerPrice" type="number" step="0.01" min="0.01" max="100000"></label>
+        <label>Inicio · Ciudad de México <input name="start" type="datetime-local"></label>
+        <label>Fin · Ciudad de México <input name="end" type="datetime-local"></label>
+      </div></fieldset>
+      <div class="actions"><button type="submit">Guardar referencia</button><button type="reset">Nueva referencia</button></div>
+    </form>
+  </section>
+  <section aria-labelledby="orders-title">
+    <h2 id="orders-title">Últimos pedidos de prueba</h2>
+    <p id="orders-empty">Consultando pedidos…</p>
+    <div id="orders-table" class="scroll" hidden>
+      <table><thead><tr><th>Pedido</th><th>Salón</th><th>Total MXN</th><th>Estado</th></tr></thead><tbody id="orders"></tbody></table>
+    </div>
+  </section>
+</main>
+</body>
+</html>
